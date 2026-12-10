@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Бюджет</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+ --bg:var(--tg-theme-secondary-bg-color,#f1f2f6);--card:var(--tg-theme-section-bg-color,var(--tg-theme-bg-color,#fff));
+ --ink:var(--tg-theme-text-color,#111);--mute:var(--tg-theme-hint-color,#8a8f98);--acc:var(--tg-theme-button-color,#2f7cf6);
+ --acc-ink:var(--tg-theme-button-text-color,#fff);--line:color-mix(in srgb,var(--mute) 22%,transparent);
+ --neg:#ff3b5c;--pos:#21b36b;--usd:#2f9e5b;--r:16px}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.neg{color:var(--neg)!important}
+.wrap{max-width:560px;margin:0 auto;padding:0 14px}
+.card{background:var(--card);border-radius:var(--r);padding:14px 16px}
+h2{font-size:17px;margin:20px 4px 10px;font-weight:700}
+.hint{color:var(--mute);font-size:13px}
+/* hero */
+.hero{background:linear-gradient(150deg,#0b1f4b,#173a8a 60%,#2a57c4);color:#fff;border-radius:0 0 26px 26px;padding:18px 18px 20px;margin-bottom:12px}
+.hero .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.14);border-radius:999px;padding:6px 11px;font-size:13px;font-weight:600;color:#fff}
+.hero .lbl{opacity:.75;font-size:13px;margin-top:16px}
+.hero .total{font-size:clamp(30px,9vw,40px);font-weight:800;letter-spacing:-.5px;margin:2px 0 12px}
+.hero .row{display:flex;gap:18px;font-size:13px}.hero .row b{display:block;font-size:16px}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.acts button{background:#fff;color:#0b1f4b;border-radius:14px;padding:12px 4px;font-weight:700;font-size:14px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.acts button span{font-size:20px;line-height:1}
+/* accounts */
+.accs{display:grid;gap:8px}
+.acc{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border-radius:var(--r);padding:12px 14px;text-align:left;width:100%}
+.ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:21px;background:color-mix(in srgb,var(--c) 18%,transparent)}
+.acc .n{font-weight:600}.acc .s{font-size:12.5px;color:var(--mute)}
+.acc .v{text-align:right;font-weight:700}.acc .w{font-size:12px;color:var(--mute);text-align:right}
+.bar{height:4px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--c)}
+.note{background:color-mix(in srgb,#f5a623 16%,var(--card));border-radius:12px;padding:10px 12px;font-size:13px;margin-top:8px}
+/* tabs */
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:5}
+.tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--mute);padding:4px 0;font-weight:600}
+.tabs button span{font-size:21px;line-height:1.1;filter:grayscale(1);opacity:.7}
+.tabs button.on{color:var(--acc)}.tabs button.on span{filter:none;opacity:1}
+.view{display:none}.view.on{display:block}
+/* calendar */
+.calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.calh b{font-size:17px}.calh button{width:40px;height:40px;border-radius:12px;background:var(--bg);font-size:18px}
+.grid7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.grid7 .wd{font-size:11px;color:var(--mute);padding:4px 0}
+.day{aspect-ratio:1/1;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-weight:600;font-size:15px}
+.day.today{box-shadow:inset 0 0 0 2px var(--acc)}
+.day.sel{background:var(--acc);color:var(--acc-ink)}
+.dots{display:flex;gap:3px;height:6px}.dots i{width:6px;height:6px;border-radius:50%}
+.sum2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.sum2 .card b{display:block;font-size:18px}
+/* list */
+.list{background:var(--card);border-radius:var(--r);overflow:hidden}
+.it{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 14px;border-top:1px solid var(--line)}
+.it:first-child{border-top:0}
+.it .ic{width:38px;height:38px;font-size:18px;border-radius:11px}
+.it .t{font-weight:600}.it .s{font-size:12.5px;color:var(--mute);overflow-wrap:anywhere}
+.it .a{font-weight:700;text-align:right}.it .a.in{color:var(--pos)}
+.it .x{grid-column:2/-1;font-size:12.5px;color:var(--mute)}
+.del{font-size:12px;color:var(--neg);font-weight:600;padding:4px 0}
+.empty{padding:26px 14px;text-align:center;color:var(--mute)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.chips button{flex:none;padding:7px 12px;border-radius:999px;background:var(--card);font-size:13px;font-weight:600}
+.chips button.on{background:var(--acc);color:var(--acc-ink)}
+/* sheet */
+.shade{position:fixed;inset:0;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
+.shade.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:var(--bg);border-radius:22px 22px 0 0;padding:8px 16px calc(18px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s ease;z-index:11}
+.sheet.on{transform:none}
+.sheet:not(.on){visibility:hidden;transition:transform .25s ease,visibility 0s .25s}
+.grab{width:38px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 10px}
+.sheet h3{margin:0 0 12px;font-size:19px}
+.fld{margin-bottom:12px}.fld>label{display:block;font-size:13px;color:var(--mute);margin:0 0 5px 4px;font-weight:600}
+.in{width:100%;background:var(--card);border:0;border-radius:12px;padding:13px 14px;font-size:16px;outline:none}
+.in:focus{box-shadow:0 0 0 2px var(--acc)}
+.big{font-size:30px;font-weight:800;padding:12px 14px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--card);border-radius:12px;padding:3px;gap:3px}
+.seg button{padding:9px 6px;border-radius:9px;font-weight:700;font-size:14px}
+.seg button.on{background:var(--acc);color:var(--acc-ink)}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pick button{background:var(--card);border-radius:12px;padding:10px;text-align:left;font-size:13.5px;font-weight:600;display:flex;gap:8px;align-items:center}
+.pick button small{display:block;color:var(--mute);font-weight:500;font-size:12px}
+.pick button.on{box-shadow:inset 0 0 0 2px var(--acc)}
+.prev{background:var(--card);border-radius:12px;padding:10px 14px;margin-bottom:12px}
+.prev .r{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:14px}
+.prev .r b{white-space:nowrap}
+.go{width:100%;background:var(--acc);color:var(--acc-ink);border-radius:14px;padding:15px;font-weight:700;font-size:16px}
+.go:disabled{opacity:.4}
+.warn{color:var(--neg);font-size:13px;font-weight:600;margin:-4px 4px 10px;min-height:1px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-80px);background:#111;color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;transition:transform .25s;z-index:20}
+.toast.on{transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="hero">
+ <div class="wrap" style="padding:0">
+  <div class="top"><b style="font-size:17px">Мой бюджет</b><button class="chip" id="rateChip">💱 <span id="rateTxt">…</span></button></div>
+  <div class="lbl">Всего на счетах</div>
+  <div class="total num" id="total">—</div>
+  <div class="row"><div>Доход за месяц<b class="num" id="mIn">—</b></div><div>Расход за месяц<b class="num" id="mOut">—</b></div></div>
+  <div class="acts">
+   <button data-open="income"><span>＋</span>Доход</button>
+   <button data-open="spend"><span>−</span>Расход</button>
+   <button data-open="exchange"><span>⇄</span>Обмен</button>
+  </div>
+ </div>
+</div>
+
+<main class="wrap">
+ <section class="view on" id="v-home">
+  <div id="wifeNote"></div>
+  <h2>Счета</h2>
+  <div class="accs" id="accs"></div>
+ </section>
+ <section class="view" id="v-cal">
+  <div class="card" style="margin-top:4px">
+   <div class="calh"><button id="calPrev">‹</button><b id="calTitle"></b><button id="calNext">›</button></div>
+   <div class="grid7" id="calGrid"></div>
+   <div class="hint" style="margin-top:8px;text-align:center"><span style="color:var(--pos)">●</span> доход &nbsp; <span style="color:var(--neg)">●</span> расход &nbsp; <span style="color:#6c8cff">●</span> обмен</div>
+  </div>
+  <div class="sum2" id="calSum"></div>
+  <h2 id="dayTitle"></h2>
+  <div class="list" id="dayList"></div>
+  <h2>Расходы за месяц по счетам</h2>
+  <div class="list" id="calAcc"></div>
+ </section>
+ <section class="view" id="v-hist">
+  <h2>История</h2>
+  <div class="chips" id="hChips"></div>
+  <div class="list" id="hList"></div>
+ </section>
+ <section class="view" id="v-set">
+  <h2>Распределение дохода</h2>
+  <div class="card">
+   <div class="fld"><label for="wifeAmt">💐 Жене — фикс. в месяц (сум)</label><input class="in num" id="wifeAmt" inputmode="numeric"></div>
+   <div class="hint" style="margin:-4px 4px 12px">Берётся с первых поступлений месяца, остальное — по процентам.</div>
+   <div id="pctBox"></div>
+   <div class="hint" id="pctSum" style="margin:4px 4px 12px"></div>
+   <button class="go" id="saveSet">Сохранить</button>
+  </div>
+  <h2>Показывать итоги в</h2>
+  <div class="seg" id="viewSeg"><button data-v="UZS">Сумах</button><button data-v="USD">Долларах</button></div>
+  <h2>Курс доллара</h2>
+  <div class="card">
+   <div class="seg" id="rateSeg" style="margin-bottom:12px"><button data-v="auto">Курс ЦБ (онлайн)</button><button data-v="own">Свой курс</button></div>
+   <div class="fld" id="ownRateF"><label for="ownRate">Свой курс, сум за $1</label><input class="in num" id="ownRate" inputmode="decimal"></div>
+   <div class="hint" id="rateInfo"></div>
+  </div>
+  <p class="hint" style="margin:18px 4px">Данные хранятся в облаке Telegram на вашем аккаунте и доступны на всех ваших устройствах.</p>
+ </section>
+</main>
+
+<nav class="tabs" id="tabs">
+ <button class="on" data-t="home"><span>🏠</span>Счета</button>
+ <button data-t="cal"><span>📅</span>Календарь</button>
+ <button data-t="hist"><span>📜</span>История</button>
+ <button data-t="set"><span>⚙️</span>Настройки</button>
+</nav>
+
+<div class="shade" id="shade"></div>
+<div class="sheet" id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const tg=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData!==undefined?Telegram.WebApp:null;
+if(tg){tg.ready();tg.expand();try{tg.setHeaderColor('#0b1f4b')}catch(e){}}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const haptic=t=>{try{tg&&tg.HapticFeedback.notificationOccurred(t)}catch(e){}};
+
+const ACC=[{k:'ess',n:'Необходимое',e:'🏠',p:47.5,c:'#2f6fed'},{k:'sav',n:'Сбережения',e:'🏦',p:10,c:'#0aa37a'},{k:'inv',n:'Инвестиции',e:'📈',p:10,c:'#7a4fe0'},{k:'self',n:'Инвестиции в себя',e:'📚',p:10,c:'#f29d0c'},{k:'mom',n:'Маме',e:'👩',p:2.5,c:'#e45a9b'},{k:'sadaqa',n:'Садака (мечети)',e:'🕌',p:10,c:'#13a3b8'},{k:'free',n:'Свободные',e:'🎈',p:10,c:'#6b7a99'}];
+const FIXED=[{k:'wife',n:'Жене',e:'💐',amt:1000000,c:'#c2366b'}];
+const ALL=[...ACC,...FIXED];const BY=Object.fromEntries(ALL.map(a=>[a.k,a]));
+const MON=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const MONG=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+
+const q=new URLSearchParams(location.search);
+const urlRate=parseFloat(q.get('rate'))||0,urlRateDate=q.get('rd')||'';
+let S={pct:Object.fromEntries(ACC.map(a=>[a.k,a.p])),fixed:{wife:1000000},auto:true,rate:12121.4,cbu:0,cbuDate:'',view:'UZS'};
+let TX=[];
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const R=()=>S.auto&&S.cbu?S.cbu:S.rate;
+const other=c=>c==='USD'?'UZS':'USD';
+const rnd=(v,c)=>c==='USD'?Math.round(v*100)/100:Math.round(v);
+const conv=(v,f,t,r=R())=>f===t?v:f==='USD'?v*r:v/r;
+const nU=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0}),nD=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),nR=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
+const fmt=(v,c)=>{const a=Math.abs(v),s=c==='USD'?'$'+nD.format(a):nU.format(Math.round(a))+' сум';return v<-0.004?'−'+s:s};
+const parse=s=>{let t=String(s||'').replace(/[\s ]/g,'');t=t.replace(/,(?=\d{3}(\D|$))/g,'').replace(',','.');const v=parseFloat(t);return isFinite(v)&&v>0?v:0};
+
+/* ── storage: Telegram CloudStorage (fallback: localStorage) ── */
+const CS=tg&&tg.CloudStorage&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.9')?tg.CloudStorage:null;
+const P=(fn,...a)=>new Promise((res,rej)=>fn(...a,(err,val)=>err?rej(err):res(val)));
+const store={
+ keys:()=>CS?P(CS.getKeys.bind(CS)):Promise.resolve(Object.keys(localStorage).filter(k=>k.startsWith('bb_')).map(k=>k.slice(3))),
+ get:keys=>CS?P(CS.getItems.bind(CS),keys):Promise.resolve(Object.fromEntries(keys.map(k=>[k,localStorage.getItem('bb_'+k)]))),
+ set:(k,v)=>CS?P(CS.setItem.bind(CS),k,v):Promise.resolve(localStorage.setItem('bb_'+k,v)),
+ rm:keys=>keys.length?(CS?P(CS.removeItems.bind(CS),keys):Promise.resolve(keys.forEach(k=>localStorage.removeItem('bb_'+k)))):Promise.resolve()};
+let monthKeys={};
+const pack=t=>[t.id,t.ts,t.date,t.type,t.cur,t.amount,t.account||'',t.data||{},t.note||''];
+const unpack=a=>({id:a[0],ts:a[1],date:a[2],type:a[3],cur:a[4],amount:a[5],account:a[6]||null,data:a[7]||{},note:a[8]||''});
+async function saveMonth(ym){
+ const list=TX.filter(t=>t.date.slice(0,7)===ym).sort((a,b)=>a.ts-b.ts).map(t=>JSON.stringify(pack(t)));
+ const chunks=[];let cur=[];let len=2;
+ for(const s of list){if(len+s.length+1>3900&&cur.length){chunks.push('['+cur.join(',')+']');cur=[];len=2}cur.push(s);len+=s.length+1}
+ if(cur.length)chunks.push('['+cur.join(',')+']');
+ const base='t'+ym.replace('-','')+'_',keys=chunks.map((_,i)=>base+i);
+ for(let i=0;i<chunks.length;i++)await store.set(keys[i],chunks[i]);
+ const stale=(monthKeys[ym]||[]).filter(k=>!keys.includes(k));await store.rm(stale);monthKeys[ym]=keys}
+async function saveS(){await store.set('s',JSON.stringify(S))}
+async function load(){
+ const keys=await store.keys();const want=keys.filter(k=>k==='s'||/^t\d{6}_\d+$/.test(k));const got={};
+ for(let i=0;i<want.length;i+=40)Object.assign(got,await store.get(want.slice(i,i+40)));
+ if(got.s){try{const x=JSON.parse(got.s);S={...S,...x,pct:{...S.pct,...(x.pct||{})},fixed:{...S.fixed,...(x.fixed||{})}}}catch(e){}}
+ TX=[];monthKeys={};
+ for(const k of want){if(k==='s'||!got[k])continue;const ym=k.slice(1,5)+'-'+k.slice(5,7);(monthKeys[ym]=monthKeys[ym]||[]).push(k);try{JSON.parse(got[k]).forEach(a=>TX.push(unpack(a)))}catch(e){}}
+ if(urlRate>0&&(urlRate!==S.cbu||urlRateDate!==S.cbuDate)){S.cbu=urlRate;S.cbuDate=urlRateDate;saveS()}}
+
+/* ── money logic ── */
+function split(amount,cur){const st=cur==='USD'?100:1,o={};let used=0;for(const a of ACC){o[a.k]=Math.floor(amount*(S.pct[a.k]||0)/100*st)/st;used+=o[a.k]}o.ess=rnd(o.ess+amount-used,cur);return o}
+function fixedGiven(ym,skip){const g={};FIXED.forEach(f=>g[f.k]=0);for(const t of TX){if(t.id===skip||t.type!=='income'||t.date.slice(0,7)!==ym)continue;for(const k in(t.data.fixed||{}))if(k in g)g[k]+=conv(t.data.fixed[k],t.cur,'UZS',t.data.rate||R())}return g}
+function incomeSplit(amount,cur,date){const r=R(),g=fixedGiven(date.slice(0,7));let left=amount;const fixed={},need={};
+ for(const f of FIXED){const n=Math.max(0,(S.fixed[f.k]||0)-g[f.k]);const take=rnd(Math.min(left,conv(n,'UZS',cur,r)),cur);if(take>0){fixed[f.k]=take;left=rnd(left-take,cur)}need[f.k]=Math.max(0,n-conv(take,cur,'UZS',r))}
+ const alloc=left>0?split(left,cur):Object.fromEntries(ACC.map(a=>[a.k,0]));Object.assign(alloc,fixed);return{alloc,fixed,need,left,rate:r}}
+function wallets(){const w={};ALL.forEach(a=>w[a.k]={UZS:0,USD:0});
+ for(const t of TX){if(t.type==='income'){for(const k in t.data.alloc||{})if(w[k])w[k][t.cur]+=t.data.alloc[k]}
+  else if(t.type==='spend'){if(w[t.account])w[t.account][t.cur]-=t.amount}
+  else if(t.type==='exchange'){const to=other(t.cur);for(const k in t.data.parts||{})if(w[k]){w[k][t.cur]-=t.data.parts[k];w[k][to]+=rnd(conv(t.data.parts[k],t.cur,to,t.data.rate),to)}}}
+ return w}
+const tot=wk=>conv(wk.UZS,'UZS',S.view)+conv(wk.USD,'USD',S.view);
+
+/* ── render ── */
+function renderHome(){
+ const w=wallets(),V=S.view,m=today().slice(0,7);let all=0,inc=0,out=0;
+ const spentM={};for(const t of TX){if(t.date.slice(0,7)!==m)continue;if(t.type==='income')inc+=conv(t.amount,t.cur,V);if(t.type==='spend'){out+=conv(t.amount,t.cur,V);spentM[t.account]=(spentM[t.account]||0)+conv(t.amount,t.cur,V)}}
+ $('accs').innerHTML=ALL.map(a=>{const wk=w[a.k],v=tot(wk);all+=v;const share=a.p!=null?(S.pct[a.k]+'%'):(fmt(S.fixed[a.k],'UZS')+' / мес');
+  const parts=['UZS','USD'].filter(c=>Math.abs(wk[c])>0.004).map(c=>`<span class="${wk[c]<-0.004?'neg':''}">${esc(fmt(wk[c],c))}</span>`).join(' · ');
+  const sp=spentM[a.k]||0,pc=sp&&v+sp>0?Math.min(100,sp/(v+sp)*100):sp?100:0;
+  return`<button class="acc" data-acc="${a.k}" style="--c:${a.c}"><div class="ic">${a.e}</div><div><div class="n">${esc(a.n)}</div><div class="s">${esc(share)}${sp?' · потрачено '+esc(fmt(sp,V)):''}</div>${sp?`<div class="bar"><i style="width:${pc}%"></i></div>`:''}</div><div><div class="v num ${v<-0.004?'neg':''}">${esc(fmt(v,V))}</div><div class="w num">${parts}</div></div></button>`}).join('');
+ $('total').textContent=fmt(all,V);$('total').classList.toggle('neg',all<0);$('mIn').textContent=fmt(inc,V);$('mOut').textContent=fmt(out,V);
+ $('rateTxt').textContent='$1 = '+nR.format(R());
+ const g=fixedGiven(m);$('wifeNote').innerHTML=FIXED.map(f=>{const n=S.fixed[f.k]||0;if(!n)return'';return g[f.k]+0.5>=n?`<div class="note" style="background:color-mix(in srgb,var(--pos) 14%,var(--card))">${f.e} ${esc(f.n)}: в этом месяце уже отложено ${esc(fmt(n,'UZS'))} ✓</div>`:`<div class="note">${f.e} ${esc(f.n)}: в этом месяце отложено ${esc(fmt(g[f.k],'UZS'))} из ${esc(fmt(n,'UZS'))} — доберу со следующего дохода</div>`}).join('')}
+
+function txItem(t,acc){
+ const sub=[t.date.slice(8,10)+' '+MONG[+t.date.slice(5,7)-1],t.note].filter(Boolean).map(esc).join(' · ');let ic,c,title,amt,cls='',x='';
+ if(t.type==='income'){ic='💰';c='#21b36b';cls=' in';title=acc?'Из дохода':'Доход';amt='+'+fmt(acc?t.data.alloc[acc]:t.amount,t.cur);
+  if(!acc)x=Object.entries(t.data.alloc||{}).filter(([,v])=>v).map(([k,v])=>(BY[k]?.e||'')+' '+fmt(v,t.cur)).join(' · ')}
+ else if(t.type==='spend'){const a=BY[t.account]||{e:'•',n:t.account,c:'#888'};ic=a.e;c=a.c;title=a.n;amt='−'+fmt(t.amount,t.cur)}
+ else{const to=other(t.cur),v=acc?t.data.parts[acc]:t.amount;ic='⇄';c='#6c8cff';title='Обмен '+t.cur+' → '+to;amt=fmt(v,t.cur)+' → '+fmt(rnd(conv(v,t.cur,to,t.data.rate),to),to);x='курс '+nR.format(t.data.rate)}
+ return`<div class="it"><div class="ic" style="--c:${c}">${ic}</div><div><div class="t">${esc(title)}</div><div class="s">${sub}</div></div><div style="text-align:right"><div class="a num${cls}">${esc(amt)}</div><button class="del" data-del="${esc(t.id)}">Удалить</button></div>${x?`<div class="x">${esc(x)}</div>`:''}</div>`}
+
+let calYM=today().slice(0,7),selDay=today(),hFilter='all';
+function renderCal(){
+ const[y,m]=calYM.split('-').map(Number),V=S.view;$('calTitle').textContent=MON[m-1]+' '+y;
+ const kinds={};let inc=0,out=0;const byAcc={};
+ for(const t of TX){if(t.date.slice(0,7)!==calYM)continue;(kinds[t.date]=kinds[t.date]||new Set()).add(t.type);if(t.type==='income')inc+=conv(t.amount,t.cur,V);if(t.type==='spend'){const v=conv(t.amount,t.cur,V);out+=v;byAcc[t.account]=(byAcc[t.account]||0)+v}}
+ const first=(new Date(y,m-1,1).getDay()+6)%7,days=new Date(y,m,0).getDate(),td=today();
+ let h=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>`<div class="wd">${d}</div>`).join('')+'<div></div>'.repeat(first);
+ for(let d=1;d<=days;d++){const ds=calYM+'-'+String(d).padStart(2,'0'),k=kinds[ds]||new Set();
+  const dots=(k.has('income')?'<i style="background:var(--pos)"></i>':'')+(k.has('spend')?'<i style="background:var(--neg)"></i>':'')+(k.has('exchange')?'<i style="background:#6c8cff"></i>':'');
+  h+=`<button class="day${ds===td?' today':''}${ds===selDay?' sel':''}" data-day="${ds}">${d}<span class="dots">${dots}</span></button>`}
+ $('calGrid').innerHTML=h;
+ $('calSum').innerHTML=`<div class="card"><span class="hint">Доход</span><b class="num" style="color:var(--pos)">${esc(fmt(inc,V))}</b></div><div class="card"><span class="hint">Расход</span><b class="num">${esc(fmt(out,V))}</b></div>`;
+ const max=Math.max(1,...Object.values(byAcc));
+ $('calAcc').innerHTML=Object.keys(byAcc).length?Object.entries(byAcc).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{const a=BY[k]||{e:'•',n:k,c:'#888'};return`<div class="it" style="--c:${a.c}"><div class="ic">${a.e}</div><div><div class="t">${esc(a.n)}</div><div class="bar"><i style="width:${v/max*100}%"></i></div></div><div class="a num">${esc(fmt(v,V))}</div></div>`}).join(''):'<div class="empty">Расходов в этом месяце нет</div>';
+ const dd=selDay.slice(0,7)===calYM?selDay:null;
+ $('dayTitle').textContent=dd?+dd.slice(8)+' '+MONG[+dd.slice(5,7)-1]:'Выберите день';
+ const list=dd?TX.filter(t=>t.date===dd).sort((a,b)=>a.ts-b.ts):[];
+ $('dayList').innerHTML=list.length?list.map(t=>txItem(t)).join(''):`<div class="empty">${dd?'В этот день записей нет':'Нажмите на день в календаре'}</div>`}
+
+function renderHist(){
+ $('hChips').innerHTML=[['all','Все'],['income','Доходы'],['spend','Расходы'],['exchange','Обмены'],...ALL.map(a=>[a.k,a.e+' '+a.n])].map(([k,n])=>`<button class="${hFilter===k?'on':''}" data-f="${k}">${esc(n)}</button>`).join('');
+ const isAcc=!!BY[hFilter];
+ const list=TX.filter(t=>hFilter==='all'||t.type===hFilter||(isAcc&&(t.account===hFilter||(t.data.alloc&&t.data.alloc[hFilter])||(t.data.parts&&t.data.parts[hFilter])))).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts).slice(0,200);
+ $('hList').innerHTML=list.length?list.map(t=>txItem(t,isAcc?hFilter:null)).join(''):'<div class="empty">Пока пусто. Начните с кнопки «＋ Доход».</div>'}
+
+function renderSet(){
+ $('wifeAmt').value=nU.format(S.fixed.wife||0);
+ $('pctBox').innerHTML=ACC.map(a=>`<div class="fld" style="display:grid;grid-template-columns:1fr 90px;gap:10px;align-items:center;margin-bottom:8px"><label for="p_${a.k}" style="margin:0;color:var(--ink)">${a.e} ${esc(a.n)}</label><input class="in num" id="p_${a.k}" inputmode="decimal" value="${S.pct[a.k]}" style="text-align:right;padding:10px 12px"></div>`).join('');
+ pctCheck();
+ document.querySelectorAll('#viewSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view));
+ document.querySelectorAll('#rateSeg button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='auto')===S.auto));
+ $('ownRateF').style.display=S.auto?'none':'';$('ownRate').value=S.rate;
+ $('rateInfo').textContent=S.cbu?`Курс ЦБ${S.cbuDate?' на '+S.cbuDate:''}: ${nR.format(S.cbu)} сум. Обновляется ботом.`:'Курс ЦБ появится, когда откроете приложение из бота.'}
+function pctCheck(){const s=ACC.reduce((x,a)=>x+(parse($('p_'+a.k).value)||0),0),ok=Math.abs(s-100)<0.001;$('pctSum').textContent='Сумма процентов: '+nR.format(s)+'%'+(ok?' ✓':' — должно быть 100%');$('pctSum').classList.toggle('neg',!ok);$('saveSet').disabled=!ok;return ok}
+
+function renderAll(){renderHome();renderCal();renderHist()}
+
+/* ── sheets ── */
+let sheetSt={};
+function openSheet(kind,opt={}){sheetSt={kind,cur:'UZS',acc:opt.acc||null,dir:'USD',xacc:'all',...opt};drawSheet();$('shade').classList.add('on');$('sheet').classList.add('on');if(tg)tg.BackButton.show()}
+function closeSheet(){$('shade').classList.remove('on');$('sheet').classList.remove('on');if(tg)tg.BackButton.hide();document.activeElement&&document.activeElement.blur()}
+const seg=(name,val,opts)=>`<div class="seg" data-seg="${name}">${opts.map(([v,l])=>`<button type="button" data-v="${v}" class="${v===val?'on':''}">${l}</button>`).join('')}</div>`;
+function drawSheet(){
+ const s=sheetSt,w=wallets(),V=S.view;let h='';
+ if(s.kind==='income'){h=`<h3>💰 Поступление</h3><div class="fld">${seg('cur',s.cur,[['UZS','Сумы'],['USD','Доллары']])}</div>
+  <div class="fld"><input class="in big num" id="fAmt" inputmode="decimal" placeholder="0" autocomplete="off"></div>
+  <div class="prev" id="fPrev"><div class="hint">Введите сумму — покажу, куда она разойдётся</div></div>
+  <div class="row2"><div class="fld"><label>Дата</label><input class="in" type="date" id="fDate" value="${today()}"></div><div class="fld"><label>Заметка</label><input class="in" id="fNote" placeholder="заказ кафе" maxlength="80"></div></div>
+  <button class="go" id="fGo" disabled>Распределить</button>`}
+ if(s.kind==='spend'){h=`<h3>💸 Расход</h3><div class="fld"><label>С какого счёта</label><div class="pick">${ALL.map(a=>`<button type="button" data-pick="${a.k}" class="${s.acc===a.k?'on':''}">${a.e}<span>${esc(a.n)}<small class="num ${tot(w[a.k])<0?'neg':''}">${esc(fmt(tot(w[a.k]),V))}</small></span></button>`).join('')}</div></div>
+  <div class="fld">${seg('cur',s.cur,[['UZS','Сумы'],['USD','Доллары']])}</div>
+  <div class="fld"><input class="in big num" id="fAmt" inputmode="decimal" placeholder="0" autocomplete="off"></div><div class="warn" id="fWarn"></div>
+  <div class="row2"><div class="fld"><label>Дата</label><input class="in" type="date" id="fDate" value="${today()}"></div><div class="fld"><label>Заметка</label><input class="in" id="fNote" placeholder="продукты" maxlength="80"></div></div>
+  <button class="go" id="fGo" disabled>Записать расход</button>`}
+ if(s.kind==='exchange'){h=`<h3>⇄ Обмен валюты</h3><div class="fld">${seg('dir',s.dir,[['USD','Продал $'],['UZS','Купил $']])}</div>
+  <div class="fld"><label>С каких счетов</label><select class="in" id="fX"><option value="all">Все %-счета по процентам</option>${ALL.map(a=>`<option value="${a.k}"${s.xacc===a.k?' selected':''}>${a.e} ${esc(a.n)}</option>`).join('')}</select></div>
+  <div class="row2"><div class="fld"><label id="fAmtL">Сумма в ${s.dir==='USD'?'$':'сумах'}</label><input class="in num" id="fAmt" inputmode="decimal" placeholder="0"></div><div class="fld"><label>Курс (сум за $1)</label><input class="in num" id="fRate" inputmode="decimal" value="${R()}"></div></div>
+  <div class="prev"><div class="r"><span>Получите</span><b class="num" id="fGot">—</b></div></div><div class="warn" id="fWarn"></div>
+  <div class="row2"><div class="fld"><label>Дата</label><input class="in" type="date" id="fDate" value="${today()}"></div><div class="fld"><label>Заметка</label><input class="in" id="fNote" placeholder="банк" maxlength="80"></div></div>
+  <button class="go" id="fGo" disabled>Записать обмен</button>`}
+ if(s.kind==='conv'){h=`<h3>💱 Конвертер</h3><div class="fld">${seg('cur',s.cur,[['USD','$ → сум'],['UZS','сум → $']])}</div><div class="fld"><input class="in big num" id="fAmt" inputmode="decimal" placeholder="100"></div><div class="prev"><div class="r"><span>Получится</span><b class="num" id="fGot">—</b></div><div class="r hint"><span>Курс</span><span>${nR.format(R())} сум за $1${S.auto&&S.cbuDate?' (ЦБ, '+esc(S.cbuDate)+')':''}</span></div></div>`}
+ $('sheetBody').innerHTML=h;upd();setTimeout(()=>{const a=$('fAmt');if(a&&s.kind!=='spend')a.focus()},260)}
+function upd(){
+ const s=sheetSt,amt=$('fAmt')?parse($('fAmt').value):0,w=wallets();
+ if(s.kind==='income'){const d=$('fDate').value||today();if(!amt){$('fPrev').innerHTML='<div class="hint">Введите сумму — покажу, куда она разойдётся</div>'}else{const r=incomeSplit(amt,s.cur,d);
+  let h=FIXED.map(f=>r.fixed[f.k]?`<div class="r"><span>${f.e} ${esc(f.n)} <span class="hint">фикс.</span></span><b class="num">+${esc(fmt(r.fixed[f.k],s.cur))}</b></div>${r.need[f.k]>0.5?`<div class="hint" style="margin:-2px 0 4px">ещё ${esc(fmt(r.need[f.k],'UZS'))} доберу со следующего дохода</div>`:''}`:`<div class="r hint"><span>${f.e} ${esc(f.n)}</span><span>в этом месяце уже ✓</span></div>`).join('');
+  h+=ACC.map(a=>{const neg=w[a.k][s.cur]<-0.004;return`<div class="r"><span>${a.e} ${esc(a.n)} <span class="hint">${S.pct[a.k]}%</span>${neg?` <span class="neg" style="font-size:12px">минус ${esc(fmt(w[a.k][s.cur],s.cur))}</span>`:''}</span><b class="num">+${esc(fmt(r.alloc[a.k],s.cur))}</b></div>`}).join('');
+  $('fPrev').innerHTML=h+`<div class="r hint" style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><span>≈ в другой валюте</span><span>${esc(fmt(conv(amt,s.cur,other(s.cur)),other(s.cur)))}</span></div>`}
+  $('fGo').disabled=!amt}
+ if(s.kind==='spend'){let warn='';if(amt&&s.acc){const after=w[s.acc][s.cur]-amt,o=other(s.cur);if(after<-0.004)warn=`${BY[s.acc].n}: ${s.cur} уйдёт в ${fmt(after,s.cur)}.`+(w[s.acc][o]>0?` Есть ${fmt(w[s.acc][o],o)} — можно обменять.`:' Следующий доход закроет минус.')}
+  $('fWarn').textContent=warn;$('fGo').disabled=!amt||!s.acc}
+ if(s.kind==='exchange'){const r=parse($('fRate').value),to=other(s.dir);$('fAmtL').textContent='Сумма в '+(s.dir==='USD'?'$':'сумах');$('fGot').textContent=amt&&r?fmt(rnd(conv(amt,s.dir,to,r),to),to):'—';
+  let warn='';if(amt){const x=$('fX').value,parts=x==='all'?split(amt,s.dir):{[x]:amt},neg=Object.keys(parts).filter(k=>w[k][s.dir]-parts[k]<-0.004);if(neg.length)warn=s.dir+' уйдёт в минус: '+neg.map(k=>BY[k].n).join(', ')}
+  $('fWarn').textContent=warn;$('fGo').disabled=!amt||!r}
+ if(s.kind==='conv'){$('fGot').textContent=amt?fmt(conv(amt,s.cur,other(s.cur)),other(s.cur)):'—'}}
+async function submit(){
+ const s=sheetSt,amt=parse($('fAmt').value),date=$('fDate').value||today(),note=$('fNote').value.trim().slice(0,80);
+ const t={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),date,note};
+ if(s.kind==='income'){const r=incomeSplit(amt,s.cur,date);Object.assign(t,{type:'income',cur:s.cur,amount:amt,data:{alloc:r.alloc,fixed:r.fixed,rate:r.rate}})}
+ if(s.kind==='spend')Object.assign(t,{type:'spend',cur:s.cur,amount:amt,account:s.acc,data:{}});
+ if(s.kind==='exchange'){const x=$('fX').value,r=parse($('fRate').value);Object.assign(t,{type:'exchange',cur:s.dir,amount:amt,data:{rate:r,parts:x==='all'?split(amt,s.dir):{[x]:amt}}})}
+ $('fGo').disabled=true;TX.push(t);
+ try{await saveMonth(date.slice(0,7));haptic('success');toast(s.kind==='income'?'Доход распределён':s.kind==='spend'?'Расход записан':'Обмен записан');closeSheet();selDay=date;calYM=date.slice(0,7);renderAll()}
+ catch(e){TX=TX.filter(x=>x.id!==t.id);haptic('error');toast('Не сохранилось: '+(e&&e.message||e));$('fGo').disabled=false}}
+function toast(m){$('toast').textContent=m;$('toast').classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.remove('on'),2000)}
+async function delTx(id){const t=TX.find(x=>x.id===id);if(!t)return;
+ const ok=await new Promise(res=>tg&&tg.showConfirm?tg.showConfirm('Удалить эту запись?',res):res(true));if(!ok)return;
+ TX=TX.filter(x=>x.id!==id);try{await saveMonth(t.date.slice(0,7));haptic('warning');renderAll()}catch(e){TX.push(t);toast('Не удалось удалить')}}
+
+/* ── events ── */
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.open)openSheet(b.dataset.open);
+ else if(b.dataset.acc)openSheet('spend',{acc:b.dataset.acc});
+ else if(b.dataset.t){document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.t));if(b.dataset.t==='set')renderSet();window.scrollTo(0,0)}
+ else if(b.dataset.day){selDay=b.dataset.day;renderCal()}
+ else if(b.dataset.f){hFilter=b.dataset.f;renderHist()}
+ else if(b.dataset.del)delTx(b.dataset.del);
+ else if(b.dataset.pick){sheetSt.acc=b.dataset.pick;document.querySelectorAll('[data-pick]').forEach(x=>x.classList.toggle('on',x===b));upd()}
+ else if(b.closest('[data-seg]')&&b.closest('#sheetBody')){const g=b.closest('[data-seg]').dataset.seg;sheetSt[g]=b.dataset.v;const keep=$('fAmt')?$('fAmt').value:'';drawSheet();if($('fAmt'))$('fAmt').value=keep;upd()}
+ else if(b.id==='fGo')submit();
+ else if(b.id==='rateChip')openSheet('conv',{cur:'USD'});
+ else if(b.id==='calPrev'||b.id==='calNext'){let[y,m]=calYM.split('-').map(Number);m+=b.id==='calNext'?1:-1;if(m<1){m=12;y--}if(m>12){m=1;y++}calYM=y+'-'+String(m).padStart(2,'0');renderCal()}
+ else if(b.closest('#viewSeg')){S.view=b.dataset.v;saveS();renderSet();renderAll()}
+ else if(b.closest('#rateSeg')){S.auto=b.dataset.v==='auto';saveS();renderSet();renderAll()}
+ else if(b.id==='saveSet'){if(!pctCheck())return;ACC.forEach(a=>S.pct[a.k]=parse($('p_'+a.k).value)||0);S.fixed.wife=Math.round(parse($('wifeAmt').value)||0);saveS().then(()=>{haptic('success');toast('Сохранено');renderAll()})}
+});
+document.addEventListener('input',e=>{if(e.target.closest('#sheetBody'))upd();if(e.target.closest('#pctBox'))pctCheck()});
+document.addEventListener('change',e=>{if(e.target.id==='fX'||e.target.id==='fDate')upd();if(e.target.id==='ownRate'){const r=parse(e.target.value);if(r){S.rate=r;saveS();renderAll()}}});
+$('shade').addEventListener('click',closeSheet);
+if(tg)tg.BackButton.onClick(closeSheet);
+
+load().then(()=>{renderAll()}).catch(e=>{toast('Ошибка загрузки: '+(e&&e.message||e));renderAll()});
+renderAll();
+}
+</script>
+</body>
+</html>
