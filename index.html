@@ -188,7 +188,7 @@ const MONG=['января','февраля','марта','апреля','мая'
 const q=new URLSearchParams(location.search);
 const urlRate=parseFloat(q.get('rate'))||0,urlRateDate=q.get('rd')||'';
 let S={pct:Object.fromEntries(ACC.map(a=>[a.k,a.p])),fixed:{wife:1000000},auto:true,rate:12121.4,cbu:0,cbuDate:'',view:'UZS'};
-let TX=[];
+let TX=[],DONE=[];
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const R=()=>S.auto&&S.cbu?S.cbu:S.rate;
 const other=c=>c==='USD'?'UZS':'USD';
@@ -219,11 +219,11 @@ async function saveMonth(ym){
  const stale=(monthKeys[ym]||[]).filter(k=>!keys.includes(k));await store.rm(stale);monthKeys[ym]=keys}
 async function saveS(){await store.set('s',JSON.stringify(S))}
 async function load(){
- const keys=await store.keys();const want=keys.filter(k=>k==='s'||/^t\d{6}_\d+$/.test(k));const got={};
+ const keys=await store.keys();const want=keys.filter(k=>k==='s'||k==='o'||/^t\d{6}_\d+$/.test(k));const got={};
  for(let i=0;i<want.length;i+=40)Object.assign(got,await store.get(want.slice(i,i+40)));
  if(got.s){try{const x=JSON.parse(got.s);S={...S,...x,pct:{...S.pct,...(x.pct||{})},fixed:{...S.fixed,...(x.fixed||{})}}}catch(e){}}
- TX=[];monthKeys={};
- for(const k of want){if(k==='s'||!got[k])continue;const ym=k.slice(1,5)+'-'+k.slice(5,7);(monthKeys[ym]=monthKeys[ym]||[]).push(k);try{JSON.parse(got[k]).forEach(a=>TX.push(unpack(a)))}catch(e){}}
+ TX=[];monthKeys={};if(got.o){try{DONE=JSON.parse(got.o)}catch(e){}}
+ for(const k of want){if(k==='s'||k==='o'||!got[k])continue;const ym=k.slice(1,5)+'-'+k.slice(5,7);(monthKeys[ym]=monthKeys[ym]||[]).push(k);try{JSON.parse(got[k]).forEach(a=>TX.push(unpack(a)))}catch(e){}}
  if(urlRate>0&&(urlRate!==S.cbu||urlRateDate!==S.cbuDate)){S.cbu=urlRate;S.cbuDate=urlRateDate;saveS()}}
 
 /* ── money logic ── */
@@ -306,20 +306,21 @@ function drawSheet(){
  if(s.kind==='income'){h=`<h3>💰 Поступление</h3><div class="fld">${seg('cur',s.cur,[['UZS','Сумы'],['USD','Доллары']])}</div>
   <div class="fld"><input class="in big num" id="fAmt" inputmode="decimal" placeholder="0" autocomplete="off"></div>
   <div class="prev" id="fPrev"><div class="hint">Введите сумму — покажу, куда она разойдётся</div></div>
-  <div class="row2"><div class="fld"><label>Дата</label><input class="in" type="date" id="fDate" value="${today()}"></div><div class="fld"><label>Заметка</label><input class="in" id="fNote" placeholder="заказ кафе" maxlength="80"></div></div>
+  <div class="row2"><div class="fld"><label>Дата</label><input class="in" type="date" id="fDate" value="${s.date||today()}"></div><div class="fld"><label>Заметка</label><input class="in" id="fNote" placeholder="заказ кафе" maxlength="80" value="${esc(s.note||'')}"></div></div>
   <button class="go" id="fGo" disabled>Распределить</button>`}
  if(s.kind==='spend'){h=`<h3>💸 Расход</h3><div class="fld"><label>С какого счёта</label><div class="pick">${ALL.map(a=>`<button type="button" data-pick="${a.k}" class="${s.acc===a.k?'on':''}">${a.e}<span>${esc(a.n)}<small class="num ${tot(w[a.k])<0?'neg':''}">${esc(fmt(tot(w[a.k]),V))}</small></span></button>`).join('')}</div></div>
   <div class="fld">${seg('cur',s.cur,[['UZS','Сумы'],['USD','Доллары']])}</div>
   <div class="fld"><input class="in big num" id="fAmt" inputmode="decimal" placeholder="0" autocomplete="off"></div><div class="warn" id="fWarn"></div>
-  <div class="row2"><div class="fld"><label>Дата</label><input class="in" type="date" id="fDate" value="${today()}"></div><div class="fld"><label>Заметка</label><input class="in" id="fNote" placeholder="продукты" maxlength="80"></div></div>
+  <div class="row2"><div class="fld"><label>Дата</label><input class="in" type="date" id="fDate" value="${s.date||today()}"></div><div class="fld"><label>Заметка</label><input class="in" id="fNote" placeholder="продукты" maxlength="80" value="${esc(s.note||'')}"></div></div>
   <button class="go" id="fGo" disabled>Записать расход</button>`}
  if(s.kind==='exchange'){h=`<h3>⇄ Обмен валюты</h3><div class="fld">${seg('dir',s.dir,[['USD','Продал $'],['UZS','Купил $']])}</div>
   <div class="fld"><label>С каких счетов</label><select class="in" id="fX"><option value="all">Все %-счета по процентам</option>${ALL.map(a=>`<option value="${a.k}"${s.xacc===a.k?' selected':''}>${a.e} ${esc(a.n)}</option>`).join('')}</select></div>
-  <div class="row2"><div class="fld"><label id="fAmtL">Сумма в ${s.dir==='USD'?'$':'сумах'}</label><input class="in num" id="fAmt" inputmode="decimal" placeholder="0"></div><div class="fld"><label>Курс (сум за $1)</label><input class="in num" id="fRate" inputmode="decimal" value="${R()}"></div></div>
+  <div class="row2"><div class="fld"><label id="fAmtL">Сумма в ${s.dir==='USD'?'$':'сумах'}</label><input class="in num" id="fAmt" inputmode="decimal" placeholder="0"></div><div class="fld"><label>Курс (сум за $1)</label><input class="in num" id="fRate" inputmode="decimal" value="${s.xr||R()}"></div></div>
   <div class="prev"><div class="r"><span>Получите</span><b class="num" id="fGot">—</b></div></div><div class="warn" id="fWarn"></div>
-  <div class="row2"><div class="fld"><label>Дата</label><input class="in" type="date" id="fDate" value="${today()}"></div><div class="fld"><label>Заметка</label><input class="in" id="fNote" placeholder="банк" maxlength="80"></div></div>
+  <div class="row2"><div class="fld"><label>Дата</label><input class="in" type="date" id="fDate" value="${s.date||today()}"></div><div class="fld"><label>Заметка</label><input class="in" id="fNote" placeholder="банк" maxlength="80" value="${esc(s.note||'')}"></div></div>
   <button class="go" id="fGo" disabled>Записать обмен</button>`}
  if(s.kind==='conv'){h=`<h3>💱 Конвертер</h3><div class="fld">${seg('cur',s.cur,[['USD','$ → сум'],['UZS','сум → $']])}</div><div class="fld"><input class="in big num" id="fAmt" inputmode="decimal" placeholder="100"></div><div class="prev"><div class="r"><span>Получится</span><b class="num" id="fGot">—</b></div><div class="r hint"><span>Курс</span><span>${nR.format(R())} сум за $1${S.auto&&S.cbuDate?' (ЦБ, '+esc(S.cbuDate)+')':''}</span></div></div>`}
+ if(s.fromMsg&&s.kind!=='conv')h=h.replace('</h3>','</h3><div class="note" style="margin:-4px 0 12px">Из сообщения боту. Проверьте и нажмите кнопку внизу.</div>');
  $('sheetBody').innerHTML=h;upd();setTimeout(()=>{const a=$('fAmt');if(a&&s.kind!=='spend')a.focus()},260)}
 function upd(){
  const s=sheetSt,amt=$('fAmt')?parse($('fAmt').value):0,w=wallets();
@@ -341,12 +342,22 @@ async function submit(){
  if(s.kind==='spend')Object.assign(t,{type:'spend',cur:s.cur,amount:amt,account:s.acc,data:{}});
  if(s.kind==='exchange'){const x=$('fX').value,r=parse($('fRate').value);Object.assign(t,{type:'exchange',cur:s.dir,amount:amt,data:{rate:r,parts:x==='all'?split(amt,s.dir):{[x]:amt}}})}
  $('fGo').disabled=true;TX.push(t);
- try{await saveMonth(date.slice(0,7));haptic('success');toast(s.kind==='income'?'Доход распределён':s.kind==='spend'?'Расход записан':'Обмен записан');closeSheet();selDay=date;calYM=date.slice(0,7);renderAll()}
+ try{await saveMonth(date.slice(0,7));if(s.oid){DONE=[...DONE,s.oid].slice(-200);store.set('o',JSON.stringify(DONE)).catch(()=>{})}haptic('success');toast(s.kind==='income'?'Доход распределён':s.kind==='spend'?'Расход записан':'Обмен записан');closeSheet();selDay=date;calYM=date.slice(0,7);renderAll()}
  catch(e){TX=TX.filter(x=>x.id!==t.id);haptic('error');toast('Не сохранилось: '+(e&&e.message||e));$('fGo').disabled=false}}
 function toast(m){$('toast').textContent=m;$('toast').classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.remove('on'),2000)}
 async function delTx(id){const t=TX.find(x=>x.id===id);if(!t)return;
  const ok=await new Promise(res=>tg&&tg.showConfirm?tg.showConfirm('Удалить эту запись?',res):res(true));if(!ok)return;
  TX=TX.filter(x=>x.id!==id);try{await saveMonth(t.date.slice(0,7));haptic('warning');renderAll()}catch(e){TX.push(t);toast('Не удалось удалить')}}
+
+function deepLink(){
+ const op=q.get('op');if(!['income','spend','exchange'].includes(op))return;
+ const oid=q.get('oid')||'';if(oid&&DONE.includes(oid)){toast('Эта запись уже сохранена ✓');return}
+ const amt=parseFloat(q.get('amt'))||0,acc=q.get('acc'),note=q.get('note')||'',date=/^\d{4}-\d{2}-\d{2}$/.test(q.get('d')||'')?q.get('d'):today();
+ const o={oid,note,date,fromMsg:true};
+ if(op==='exchange')Object.assign(o,{dir:q.get('dir')==='UZS'?'UZS':'USD',xacc:BY[acc]?acc:'all',xr:parseFloat(q.get('xr'))||0});
+ else Object.assign(o,{cur:q.get('cur')==='USD'?'USD':'UZS',acc:BY[acc]?acc:null});
+ openSheet(op,o);
+ setTimeout(()=>{const a=$('fAmt');if(a&&amt){a.value=o.cur==='USD'||o.dir==='USD'?String(amt):nU.format(amt);upd()}},50)}
 
 /* ── events ── */
 document.addEventListener('click',e=>{
@@ -371,7 +382,7 @@ document.addEventListener('change',e=>{if(e.target.id==='fX'||e.target.id==='fDa
 $('shade').addEventListener('click',closeSheet);
 if(tg)tg.BackButton.onClick(closeSheet);
 
-load().then(()=>{renderAll()}).catch(e=>{toast('Ошибка загрузки: '+(e&&e.message||e));renderAll()});
+load().then(()=>{renderAll();deepLink()}).catch(e=>{toast('Ошибка загрузки: '+(e&&e.message||e));renderAll()});
 renderAll();
 }
 </script>
