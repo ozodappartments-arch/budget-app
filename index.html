@@ -6,7 +6,7 @@
 <title>Бюджет</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Unbounded:wght@500;600;700;800&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Unbounded:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* Idea: envelope budgeting made literal. The total is printed on a banknote; every account is a paper envelope on a desk,
    its own paper colour, a stamp for its icon, and a bill that peeks out as high as the money left inside.
@@ -14,7 +14,7 @@
 :root{--desk:#efe8dc;--card:#fffdf8;--ink:#1d1a16;--ink2:#4c463e;--mute:#6f675c;--line:rgba(29,26,22,.10);--line2:rgba(29,26,22,.2);
  --bill:#123f30;--bill2:#0d3125;--bill-ink:#eef6e2;--bill-mute:rgba(238,246,226,.66);--acc:#123f30;--acc-ink:#eef6e2;--acc-soft:#dfe9dd;
  --neg:#b8322f;--neg-paper:#f3c6be;--pos:#1f7a45;--xch:#8a8174;--tone:#e6ddcf;
- --r:22px;--fd:"Unbounded","Inter",system-ui,sans-serif;--fh:"Caveat","Segoe Print","Bradley Hand",cursive;--fb:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+ --r:22px;--fd:"Unbounded","Inter",system-ui,sans-serif;--fb:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 :root[data-scheme=dark]{--desk:#191612;--card:#25211c;--ink:#f3eee5;--ink2:#cfc7ba;--mute:#a39a8c;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.16);
  --bill:#1c5a44;--bill2:#143f30;--acc:#cfe8b8;--acc-ink:#10291f;--acc-soft:#22352a;--neg:#ff7b70;--neg-paper:#e8aca3;--pos:#7fd49b;--xch:#a39a8c;--tone:#2f2a23}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -37,6 +37,7 @@ h2{font:700 17px/1.2 var(--fd);margin:30px 4px 14px;letter-spacing:-.01em}
 .bill>*:not(svg){position:relative}
 .bill .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .bill .top b{font:700 14px var(--fd);letter-spacing:.01em}
+.sw{display:flex;gap:3px;padding:3px;border-radius:999px;background:rgba(238,246,226,.12);border:1px solid rgba(238,246,226,.22)}.sw a{padding:6px 13px;border-radius:999px;color:var(--bill-ink);text-decoration:none;font:600 13px var(--fd);letter-spacing:-.01em}.sw a[aria-current]{background:var(--bill-ink);color:var(--bill)}
 .chip{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:999px;background:rgba(238,246,226,.12);border:1px solid rgba(238,246,226,.22);font-size:13px;font-weight:600;color:var(--bill-ink)}
 .bill .lbl{color:var(--bill-mute);font-size:13px;margin-top:22px}
 .total{font:800 clamp(30px,9.6vw,42px)/1.05 var(--fd);letter-spacing:-.03em;margin:6px 0 18px;font-variant-numeric:tabular-nums}
@@ -51,9 +52,9 @@ h2{font:700 17px/1.2 var(--fd);margin:30px 4px 14px;letter-spacing:-.01em}
 .acts svg{width:20px;height:20px}
 /* notes */
 .notes{display:grid;gap:8px;margin-top:14px}
-.note{background:var(--card);border-radius:16px;padding:10px 16px;font:600 20px/1.2 var(--fh);color:var(--ink);transform:rotate(-.4deg);display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between}
+.note{background:var(--card);border-radius:16px;padding:12px 16px;font:600 15px/1.4 var(--fb);color:var(--ink);border-left:4px solid var(--pos);display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between}
 .note.ok{color:var(--mute)}
-.note:nth-child(2n){transform:rotate(.5deg)}
+.note.ok{border-left-color:var(--line2)}
 .note .del{font:500 13px var(--fb);padding:0;min-height:0}
 /* envelopes */
 .accs{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px}
@@ -88,7 +89,7 @@ h2{font:700 17px/1.2 var(--fd);margin:30px 4px 14px;letter-spacing:-.01em}
 .tabs.away{transform:translate(-50%,calc(100% + 24px + env(safe-area-inset-bottom)));opacity:0;pointer-events:none}
 .tabs button{font-family:var(--fd)!important;font-size:11.5px!important;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;color:inherit;opacity:.6;padding:7px 0;border-radius:16px;font-weight:500}
 .tabs svg{width:21px;height:21px}
-.tabs button.on{opacity:1;background:rgba(255,255,255,.12);font-weight:600}
+.tabs button.on{opacity:1;background:var(--bill);color:var(--bill-ink);font-weight:600}
 :root[data-scheme=dark] .tabs button.on{background:rgba(0,0,0,.08)}
 .view{display:none}.view.on{display:block}
 /* calendar */
@@ -160,7 +161,7 @@ input[type=date].in::-webkit-date-and-time-value{text-align:left;margin:0}
 <header class="hero wrap">
  <div class="bill">
   <svg class="gl" id="gl" aria-hidden="true"></svg>
-  <div class="top"><b>Мой бюджет</b><button class="chip" id="rateChip" aria-label="Конвертер валют"><span id="rateTxt">…</span></button></div>
+  <div class="top"><nav class="sw" aria-label="Приложения"><a aria-current="page">Бюджет</a><a href="../life-planner/" id="toPlanner">Планер</a></nav><button class="chip" id="rateChip" aria-label="Конвертер валют"><span id="rateTxt">…</span></button></div>
   <div class="lbl">Всего в конвертах</div>
   <div class="total num" id="total">—</div>
   <div class="stats"><div>Пришло за месяц<b class="num" id="mIn">—</b></div><div>Ушло за месяц<b class="num" id="mOut">—</b></div></div>
@@ -495,5 +496,6 @@ drawBill();addEventListener('resize',drawBill);load().then(()=>{renderAll();deep
 renderAll();
 }
 </script>
+<script>document.getElementById('toPlanner').addEventListener('click',()=>{try{sessionStorage.setItem('lp-tg','1')}catch(e){}});</script>
 </body>
 </html>
