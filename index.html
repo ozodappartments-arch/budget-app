@@ -142,7 +142,7 @@ h2{font-size:17px;margin:20px 4px 10px;font-weight:700}
  <section class="view" id="v-set">
   <h2>Распределение дохода</h2>
   <div class="card">
-   <div class="fld"><label for="wifeAmt">💐 Жене — фикс. в месяц (сум)</label><input class="in num" id="wifeAmt" inputmode="numeric"></div>
+   <div id="fixBox"></div>
    <div class="hint" style="margin:-4px 4px 12px">Берётся с первых поступлений месяца, остальное — по процентам.</div>
    <div id="pctBox"></div>
    <div class="hint" id="pctSum" style="margin:4px 4px 12px"></div>
@@ -180,14 +180,14 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const haptic=t=>{try{tg&&tg.HapticFeedback.notificationOccurred(t)}catch(e){}};
 
 const ACC=[{k:'ess',n:'Необходимое',e:'🏠',p:47.5,c:'#2f6fed'},{k:'sav',n:'Сбережения',e:'🏦',p:10,c:'#0aa37a'},{k:'inv',n:'Инвестиции',e:'📈',p:10,c:'#7a4fe0'},{k:'self',n:'Инвестиции в себя',e:'📚',p:10,c:'#f29d0c'},{k:'mom',n:'Маме',e:'👩',p:2.5,c:'#e45a9b'},{k:'sadaqa',n:'Садака (мечети)',e:'🕌',p:10,c:'#13a3b8'},{k:'free',n:'Свободные',e:'🎈',p:10,c:'#6b7a99'}];
-const FIXED=[{k:'wife',n:'Жене',e:'💐',amt:1000000,c:'#c2366b'}];
+const FIXED=[{k:'wife',n:'Жене',e:'💐',amt:1000000,c:'#c2366b'},{k:'acct',n:'Бухгалтер',e:'📋',amt:440000,c:'#8a6d3b'}];
 const ALL=[...ACC,...FIXED];const BY=Object.fromEntries(ALL.map(a=>[a.k,a]));
 const MON=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 const MONG=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
 
 const q=new URLSearchParams(location.search);
 const urlRate=parseFloat(q.get('rate'))||0,urlRateDate=q.get('rd')||'';
-let S={pct:Object.fromEntries(ACC.map(a=>[a.k,a.p])),fixed:{wife:1000000},auto:true,rate:12121.4,cbu:0,cbuDate:'',view:'UZS'};
+let S={pct:Object.fromEntries(ACC.map(a=>[a.k,a.p])),fixed:Object.fromEntries(FIXED.map(f=>[f.k,f.amt])),fixedSkip:{acct:['2026-12']},auto:true,rate:12121.4,cbu:0,cbuDate:'',view:'UZS'};
 let TX=[],DONE=[];
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const R=()=>S.auto&&S.cbu?S.cbu:S.rate;
@@ -228,13 +228,15 @@ async function load(){
 
 /* ── money logic ── */
 function split(amount,cur){const st=cur==='USD'?100:1,o={};let used=0;for(const a of ACC){o[a.k]=Math.floor(amount*(S.pct[a.k]||0)/100*st)/st;used+=o[a.k]}o.ess=rnd(o.ess+amount-used,cur);return o}
-function fixedGiven(ym,skip){const g={};FIXED.forEach(f=>g[f.k]=0);for(const t of TX){if(t.id===skip||t.type!=='income'||t.date.slice(0,7)!==ym)continue;for(const k in(t.data.fixed||{}))if(k in g)g[k]+=conv(t.data.fixed[k],t.cur,'UZS',t.data.rate||R())}return g}
+const isSkip=(k,ym)=>((S.fixedSkip||{})[k]||[]).includes(ym);
+function fixedGiven(ym,skip){const g={};FIXED.forEach(f=>g[f.k]=isSkip(f.k,ym)?Infinity:0);for(const t of TX){if(t.id===skip||t.type!=='income'||t.date.slice(0,7)!==ym)continue;for(const k in(t.data.fixed||{}))if(k in g)g[k]+=conv(t.data.fixed[k],t.cur,'UZS',t.data.rate||R())}return g}
 function incomeSplit(amount,cur,date){const r=R(),g=fixedGiven(date.slice(0,7));let left=amount;const fixed={},need={};
  for(const f of FIXED){const n=Math.max(0,(S.fixed[f.k]||0)-g[f.k]);const take=rnd(Math.min(left,conv(n,'UZS',cur,r)),cur);if(take>0){fixed[f.k]=take;left=rnd(left-take,cur)}need[f.k]=Math.max(0,n-conv(take,cur,'UZS',r))}
  const alloc=left>0?split(left,cur):Object.fromEntries(ACC.map(a=>[a.k,0]));Object.assign(alloc,fixed);return{alloc,fixed,need,left,rate:r}}
+const spendParts=t=>t.account==='all'?(t.data.parts||{}):{[t.account]:t.amount};
 function wallets(){const w={};ALL.forEach(a=>w[a.k]={UZS:0,USD:0});
  for(const t of TX){if(t.type==='income'){for(const k in t.data.alloc||{})if(w[k])w[k][t.cur]+=t.data.alloc[k]}
-  else if(t.type==='spend'){if(w[t.account])w[t.account][t.cur]-=t.amount}
+  else if(t.type==='spend'){const p=spendParts(t);for(const k in p)if(w[k])w[k][t.cur]-=p[k]}
   else if(t.type==='exchange'){const to=other(t.cur);for(const k in t.data.parts||{})if(w[k]){w[k][t.cur]-=t.data.parts[k];w[k][to]+=rnd(conv(t.data.parts[k],t.cur,to,t.data.rate),to)}}}
  return w}
 const tot=wk=>conv(wk.UZS,'UZS',S.view)+conv(wk.USD,'USD',S.view);
@@ -242,19 +244,23 @@ const tot=wk=>conv(wk.UZS,'UZS',S.view)+conv(wk.USD,'USD',S.view);
 /* ── render ── */
 function renderHome(){
  const w=wallets(),V=S.view,m=today().slice(0,7);let all=0,inc=0,out=0;
- const spentM={};for(const t of TX){if(t.date.slice(0,7)!==m)continue;if(t.type==='income')inc+=conv(t.amount,t.cur,V);if(t.type==='spend'){out+=conv(t.amount,t.cur,V);spentM[t.account]=(spentM[t.account]||0)+conv(t.amount,t.cur,V)}}
+ const spentM={};for(const t of TX){if(t.date.slice(0,7)!==m)continue;if(t.type==='income')inc+=conv(t.amount,t.cur,V);if(t.type==='spend'){out+=conv(t.amount,t.cur,V);const p=spendParts(t);for(const k in p)spentM[k]=(spentM[k]||0)+conv(p[k],t.cur,V)}}
  $('accs').innerHTML=ALL.map(a=>{const wk=w[a.k],v=tot(wk);all+=v;const share=a.p!=null?(S.pct[a.k]+'%'):(fmt(S.fixed[a.k],'UZS')+' / мес');
   const parts=['UZS','USD'].filter(c=>Math.abs(wk[c])>0.004).map(c=>`<span class="${wk[c]<-0.004?'neg':''}">${esc(fmt(wk[c],c))}</span>`).join(' · ');
   const sp=spentM[a.k]||0,pc=sp&&v+sp>0?Math.min(100,sp/(v+sp)*100):sp?100:0;
   return`<button class="acc" data-acc="${a.k}" style="--c:${a.c}"><div class="ic">${a.e}</div><div><div class="n">${esc(a.n)}</div><div class="s">${esc(share)}${sp?' · потрачено '+esc(fmt(sp,V)):''}</div>${sp?`<div class="bar"><i style="width:${pc}%"></i></div>`:''}</div><div><div class="v num ${v<-0.004?'neg':''}">${esc(fmt(v,V))}</div><div class="w num">${parts}</div></div></button>`}).join('');
  $('total').textContent=fmt(all,V);$('total').classList.toggle('neg',all<0);$('mIn').textContent=fmt(inc,V);$('mOut').textContent=fmt(out,V);
  $('rateTxt').textContent='$1 = '+nR.format(R());
- const g=fixedGiven(m);$('wifeNote').innerHTML=FIXED.map(f=>{const n=S.fixed[f.k]||0;if(!n)return'';return g[f.k]+0.5>=n?`<div class="note" style="background:color-mix(in srgb,var(--pos) 14%,var(--card))">${f.e} ${esc(f.n)}: в этом месяце уже отложено ${esc(fmt(n,'UZS'))} ✓</div>`:`<div class="note">${f.e} ${esc(f.n)}: в этом месяце отложено ${esc(fmt(g[f.k],'UZS'))} из ${esc(fmt(n,'UZS'))} — доберу со следующего дохода</div>`}).join('')}
+ const g=fixedGiven(m);$('wifeNote').innerHTML=FIXED.map(f=>{const n=S.fixed[f.k]||0;if(!n)return'';
+  if(isSkip(f.k,m))return`<div class="note" style="background:color-mix(in srgb,var(--pos) 14%,var(--card))">${f.e} ${esc(f.n)}: в этом месяце оплачено отдельно ✓ <button class="del" style="color:var(--mute)" data-unskip="${f.k}">отменить</button></div>`;
+  return g[f.k]+0.5>=n?`<div class="note" style="background:color-mix(in srgb,var(--pos) 14%,var(--card))">${f.e} ${esc(f.n)}: в этом месяце уже отложено ${esc(fmt(n,'UZS'))} ✓</div>`
+  :`<div class="note">${f.e} ${esc(f.n)}: в этом месяце отложено ${esc(fmt(g[f.k],'UZS'))} из ${esc(fmt(n,'UZS'))} — доберу со следующего дохода<br><button class="del" style="color:var(--acc)" data-skipfix="${f.k}">Уже оплачено в этом месяце — не откладывать</button></div>`}).join('')}
 
 function txItem(t,acc){
  const sub=[t.date.slice(8,10)+' '+MONG[+t.date.slice(5,7)-1],t.note].filter(Boolean).map(esc).join(' · ');let ic,c,title,amt,cls='',x='';
  if(t.type==='income'){ic='💰';c='#21b36b';cls=' in';title=acc?'Из дохода':'Доход';amt='+'+fmt(acc?t.data.alloc[acc]:t.amount,t.cur);
   if(!acc)x=Object.entries(t.data.alloc||{}).filter(([,v])=>v).map(([k,v])=>(BY[k]?.e||'')+' '+fmt(v,t.cur)).join(' · ')}
+ else if(t.type==='spend'&&t.account==='all'){ic='🧾';c='#ff3b5c';title=acc?'Из общего расхода':'Общий расход';amt='−'+fmt(acc?(t.data.parts||{})[acc]||0:t.amount,t.cur);if(!acc)x=Object.entries(t.data.parts||{}).filter(([,v])=>v).map(([k,v])=>(BY[k]?.e||'')+' '+fmt(v,t.cur)).join(' · ')}
  else if(t.type==='spend'){const a=BY[t.account]||{e:'•',n:t.account,c:'#888'};ic=a.e;c=a.c;title=a.n;amt='−'+fmt(t.amount,t.cur)}
  else{const to=other(t.cur),v=acc?t.data.parts[acc]:t.amount;ic='⇄';c='#6c8cff';title='Обмен '+t.cur+' → '+to;amt=fmt(v,t.cur)+' → '+fmt(rnd(conv(v,t.cur,to,t.data.rate),to),to);x='курс '+nR.format(t.data.rate)}
  return`<div class="it"><div class="ic" style="--c:${c}">${ic}</div><div><div class="t">${esc(title)}</div><div class="s">${sub}</div></div><div style="text-align:right"><div class="a num${cls}">${esc(amt)}</div><button class="del" data-del="${esc(t.id)}">Удалить</button></div>${x?`<div class="x">${esc(x)}</div>`:''}</div>`}
@@ -263,7 +269,7 @@ let calYM=today().slice(0,7),selDay=today(),hFilter='all';
 function renderCal(){
  const[y,m]=calYM.split('-').map(Number),V=S.view;$('calTitle').textContent=MON[m-1]+' '+y;
  const kinds={};let inc=0,out=0;const byAcc={};
- for(const t of TX){if(t.date.slice(0,7)!==calYM)continue;(kinds[t.date]=kinds[t.date]||new Set()).add(t.type);if(t.type==='income')inc+=conv(t.amount,t.cur,V);if(t.type==='spend'){const v=conv(t.amount,t.cur,V);out+=v;byAcc[t.account]=(byAcc[t.account]||0)+v}}
+ for(const t of TX){if(t.date.slice(0,7)!==calYM)continue;(kinds[t.date]=kinds[t.date]||new Set()).add(t.type);if(t.type==='income')inc+=conv(t.amount,t.cur,V);if(t.type==='spend'){out+=conv(t.amount,t.cur,V);const p=spendParts(t);for(const k in p)byAcc[k]=(byAcc[k]||0)+conv(p[k],t.cur,V)}}
  const first=(new Date(y,m-1,1).getDay()+6)%7,days=new Date(y,m,0).getDate(),td=today();
  let h=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>`<div class="wd">${d}</div>`).join('')+'<div></div>'.repeat(first);
  for(let d=1;d<=days;d++){const ds=calYM+'-'+String(d).padStart(2,'0'),k=kinds[ds]||new Set();
@@ -281,11 +287,11 @@ function renderCal(){
 function renderHist(){
  $('hChips').innerHTML=[['all','Все'],['income','Доходы'],['spend','Расходы'],['exchange','Обмены'],...ALL.map(a=>[a.k,a.e+' '+a.n])].map(([k,n])=>`<button class="${hFilter===k?'on':''}" data-f="${k}">${esc(n)}</button>`).join('');
  const isAcc=!!BY[hFilter];
- const list=TX.filter(t=>hFilter==='all'||t.type===hFilter||(isAcc&&(t.account===hFilter||(t.data.alloc&&t.data.alloc[hFilter])||(t.data.parts&&t.data.parts[hFilter])))).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts).slice(0,200);
+ const list=TX.filter(t=>hFilter==='all'||t.type===hFilter||(isAcc&&(t.account===hFilter||(t.account==='all'&&t.data.parts&&t.data.parts[hFilter])||(t.data.alloc&&t.data.alloc[hFilter])||(t.data.parts&&t.data.parts[hFilter])))).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts).slice(0,200);
  $('hList').innerHTML=list.length?list.map(t=>txItem(t,isAcc?hFilter:null)).join(''):'<div class="empty">Пока пусто. Начните с кнопки «＋ Доход».</div>'}
 
 function renderSet(){
- $('wifeAmt').value=nU.format(S.fixed.wife||0);
+ $('fixBox').innerHTML=FIXED.map(f=>`<div class="fld"><label for="fx_${f.k}">${f.e} ${esc(f.n)} — фикс. в месяц (сум)</label><input class="in num" id="fx_${f.k}" inputmode="numeric" value="${nU.format(S.fixed[f.k]||0)}"></div>`).join('');
  $('pctBox').innerHTML=ACC.map(a=>`<div class="fld" style="display:grid;grid-template-columns:1fr 90px;gap:10px;align-items:center;margin-bottom:8px"><label for="p_${a.k}" style="margin:0;color:var(--ink)">${a.e} ${esc(a.n)}</label><input class="in num" id="p_${a.k}" inputmode="decimal" value="${S.pct[a.k]}" style="text-align:right;padding:10px 12px"></div>`).join('');
  pctCheck();
  document.querySelectorAll('#viewSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view));
@@ -308,7 +314,7 @@ function drawSheet(){
   <div class="prev" id="fPrev"><div class="hint">Введите сумму — покажу, куда она разойдётся</div></div>
   <div class="row2"><div class="fld"><label>Дата</label><input class="in" type="date" id="fDate" value="${s.date||today()}"></div><div class="fld"><label>Заметка</label><input class="in" id="fNote" placeholder="заказ кафе" maxlength="80" value="${esc(s.note||'')}"></div></div>
   <button class="go" id="fGo" disabled>Распределить</button>`}
- if(s.kind==='spend'){h=`<h3>💸 Расход</h3><div class="fld"><label>С какого счёта</label><div class="pick">${ALL.map(a=>`<button type="button" data-pick="${a.k}" class="${s.acc===a.k?'on':''}">${a.e}<span>${esc(a.n)}<small class="num ${tot(w[a.k])<0?'neg':''}">${esc(fmt(tot(w[a.k]),V))}</small></span></button>`).join('')}</div></div>
+ if(s.kind==='spend'){h=`<h3>💸 Расход</h3><div class="fld"><label>С какого счёта</label><div class="pick"><button type="button" data-pick="all" class="${s.acc==='all'?'on':''}" style="grid-column:1/-1">🧾<span>Общий — со всех счетов по их доле<small class="num">${esc(fmt(ACC.reduce((x,a)=>x+tot(w[a.k]),0),V))} на %-счетах</small></span></button>${ALL.map(a=>`<button type="button" data-pick="${a.k}" class="${s.acc===a.k?'on':''}">${a.e}<span>${esc(a.n)}<small class="num ${tot(w[a.k])<0?'neg':''}">${esc(fmt(tot(w[a.k]),V))}</small></span></button>`).join('')}</div></div>
   <div class="fld">${seg('cur',s.cur,[['UZS','Сумы'],['USD','Доллары']])}</div>
   <div class="fld"><input class="in big num" id="fAmt" inputmode="decimal" placeholder="0" autocomplete="off"></div><div class="warn" id="fWarn"></div>
   <div class="row2"><div class="fld"><label>Дата</label><input class="in" type="date" id="fDate" value="${s.date||today()}"></div><div class="fld"><label>Заметка</label><input class="in" id="fNote" placeholder="продукты" maxlength="80" value="${esc(s.note||'')}"></div></div>
@@ -329,7 +335,7 @@ function upd(){
   h+=ACC.map(a=>{const neg=w[a.k][s.cur]<-0.004;return`<div class="r"><span>${a.e} ${esc(a.n)} <span class="hint">${S.pct[a.k]}%</span>${neg?` <span class="neg" style="font-size:12px">минус ${esc(fmt(w[a.k][s.cur],s.cur))}</span>`:''}</span><b class="num">+${esc(fmt(r.alloc[a.k],s.cur))}</b></div>`}).join('');
   $('fPrev').innerHTML=h+`<div class="r hint" style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><span>≈ в другой валюте</span><span>${esc(fmt(conv(amt,s.cur,other(s.cur)),other(s.cur)))}</span></div>`}
   $('fGo').disabled=!amt}
- if(s.kind==='spend'){let warn='';if(amt&&s.acc){const after=w[s.acc][s.cur]-amt,o=other(s.cur);if(after<-0.004)warn=`${BY[s.acc].n}: ${s.cur} уйдёт в ${fmt(after,s.cur)}.`+(w[s.acc][o]>0?` Есть ${fmt(w[s.acc][o],o)} — можно обменять.`:' Следующий доход закроет минус.')}
+ if(s.kind==='spend'){let warn='';if(amt&&s.acc==='all'){const p=split(amt,s.cur),neg=ACC.filter(a=>w[a.k][s.cur]-p[a.k]<-0.004);warn=neg.length?s.cur+' уйдёт в минус: '+neg.map(a=>a.n).join(', '):''}else if(amt&&s.acc){const after=w[s.acc][s.cur]-amt,o=other(s.cur);if(after<-0.004)warn=`${BY[s.acc].n}: ${s.cur} уйдёт в ${fmt(after,s.cur)}.`+(w[s.acc][o]>0?` Есть ${fmt(w[s.acc][o],o)} — можно обменять.`:' Следующий доход закроет минус.')}
   $('fWarn').textContent=warn;$('fGo').disabled=!amt||!s.acc}
  if(s.kind==='exchange'){const r=parse($('fRate').value),to=other(s.dir);$('fAmtL').textContent='Сумма в '+(s.dir==='USD'?'$':'сумах');$('fGot').textContent=amt&&r?fmt(rnd(conv(amt,s.dir,to,r),to),to):'—';
   let warn='';if(amt){const x=$('fX').value,parts=x==='all'?split(amt,s.dir):{[x]:amt},neg=Object.keys(parts).filter(k=>w[k][s.dir]-parts[k]<-0.004);if(neg.length)warn=s.dir+' уйдёт в минус: '+neg.map(k=>BY[k].n).join(', ')}
@@ -339,7 +345,7 @@ async function submit(){
  const s=sheetSt,amt=parse($('fAmt').value),date=$('fDate').value||today(),note=$('fNote').value.trim().slice(0,80);
  const t={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),date,note};
  if(s.kind==='income'){const r=incomeSplit(amt,s.cur,date);Object.assign(t,{type:'income',cur:s.cur,amount:amt,data:{alloc:r.alloc,fixed:r.fixed,rate:r.rate}})}
- if(s.kind==='spend')Object.assign(t,{type:'spend',cur:s.cur,amount:amt,account:s.acc,data:{}});
+ if(s.kind==='spend')Object.assign(t,{type:'spend',cur:s.cur,amount:amt,account:s.acc,data:s.acc==='all'?{parts:split(amt,s.cur)}:{}});
  if(s.kind==='exchange'){const x=$('fX').value,r=parse($('fRate').value);Object.assign(t,{type:'exchange',cur:s.dir,amount:amt,data:{rate:r,parts:x==='all'?split(amt,s.dir):{[x]:amt}}})}
  $('fGo').disabled=true;TX.push(t);
  try{await saveMonth(date.slice(0,7));if(s.oid){DONE=[...DONE,s.oid].slice(-200);store.set('o',JSON.stringify(DONE)).catch(()=>{})}haptic('success');toast(s.kind==='income'?'Доход распределён':s.kind==='spend'?'Расход записан':'Обмен записан');closeSheet();selDay=date;calYM=date.slice(0,7);renderAll()}
@@ -355,7 +361,7 @@ function deepLink(){
  const amt=parseFloat(q.get('amt'))||0,acc=q.get('acc'),note=q.get('note')||'',date=/^\d{4}-\d{2}-\d{2}$/.test(q.get('d')||'')?q.get('d'):today();
  const o={oid,note,date,fromMsg:true};
  if(op==='exchange')Object.assign(o,{dir:q.get('dir')==='UZS'?'UZS':'USD',xacc:BY[acc]?acc:'all',xr:parseFloat(q.get('xr'))||0});
- else Object.assign(o,{cur:q.get('cur')==='USD'?'USD':'UZS',acc:BY[acc]?acc:null});
+ else Object.assign(o,{cur:q.get('cur')==='USD'?'USD':'UZS',acc:BY[acc]||acc==='all'?acc:null});
  openSheet(op,o);
  setTimeout(()=>{const a=$('fAmt');if(a&&amt){a.value=o.cur==='USD'||o.dir==='USD'?String(amt):nU.format(amt);upd()}},50)}
 
@@ -367,6 +373,7 @@ document.addEventListener('click',e=>{
  else if(b.dataset.t){document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.t));if(b.dataset.t==='set')renderSet();window.scrollTo(0,0)}
  else if(b.dataset.day){selDay=b.dataset.day;renderCal()}
  else if(b.dataset.f){hFilter=b.dataset.f;renderHist()}
+ else if(b.dataset.skipfix||b.dataset.unskip){const k=b.dataset.skipfix||b.dataset.unskip,m=today().slice(0,7),sk=S.fixedSkip=S.fixedSkip||{};const l=new Set(sk[k]||[]);b.dataset.skipfix?l.add(m):l.delete(m);sk[k]=[...l].slice(-24);saveS();renderAll()}
  else if(b.dataset.del)delTx(b.dataset.del);
  else if(b.dataset.pick){sheetSt.acc=b.dataset.pick;document.querySelectorAll('[data-pick]').forEach(x=>x.classList.toggle('on',x===b));upd()}
  else if(b.closest('[data-seg]')&&b.closest('#sheetBody')){const g=b.closest('[data-seg]').dataset.seg;sheetSt[g]=b.dataset.v;const keep=$('fAmt')?$('fAmt').value:'';drawSheet();if($('fAmt'))$('fAmt').value=keep;upd()}
@@ -375,7 +382,7 @@ document.addEventListener('click',e=>{
  else if(b.id==='calPrev'||b.id==='calNext'){let[y,m]=calYM.split('-').map(Number);m+=b.id==='calNext'?1:-1;if(m<1){m=12;y--}if(m>12){m=1;y++}calYM=y+'-'+String(m).padStart(2,'0');renderCal()}
  else if(b.closest('#viewSeg')){S.view=b.dataset.v;saveS();renderSet();renderAll()}
  else if(b.closest('#rateSeg')){S.auto=b.dataset.v==='auto';saveS();renderSet();renderAll()}
- else if(b.id==='saveSet'){if(!pctCheck())return;ACC.forEach(a=>S.pct[a.k]=parse($('p_'+a.k).value)||0);S.fixed.wife=Math.round(parse($('wifeAmt').value)||0);saveS().then(()=>{haptic('success');toast('Сохранено');renderAll()})}
+ else if(b.id==='saveSet'){if(!pctCheck())return;ACC.forEach(a=>S.pct[a.k]=parse($('p_'+a.k).value)||0);FIXED.forEach(f=>S.fixed[f.k]=Math.round(parse($('fx_'+f.k).value)||0));saveS().then(()=>{haptic('success');toast('Сохранено');renderAll()})}
 });
 document.addEventListener('input',e=>{if(e.target.closest('#sheetBody'))upd();if(e.target.closest('#pctBox'))pctCheck()});
 document.addEventListener('change',e=>{if(e.target.id==='fX'||e.target.id==='fDate')upd();if(e.target.id==='ownRate'){const r=parse(e.target.value);if(r){S.rate=r;saveS();renderAll()}}});
