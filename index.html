@@ -6,15 +6,15 @@
 <title>Бюджет</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Unbounded:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* Idea: envelope budgeting made literal. The total is printed on a banknote; every account is a paper envelope on a desk,
    its own paper colour, a stamp for its icon, and a bill that peeks out as high as the money left inside.
-   Type: Unbounded for money figures and titles, Inter for everything you read. One action colour: bill green. */
+   Type: Manrope throughout. One action colour: bill green. */
 :root{--desk:#efe8dc;--card:#fffdf8;--ink:#1d1a16;--ink2:#4c463e;--mute:#6f675c;--line:rgba(29,26,22,.10);--line2:rgba(29,26,22,.2);
  --bill:#123f30;--bill2:#0d3125;--bill-ink:#eef6e2;--bill-mute:rgba(238,246,226,.66);--acc:#123f30;--acc-ink:#eef6e2;--acc-soft:#dfe9dd;
  --neg:#b8322f;--neg-paper:#f3c6be;--pos:#1f7a45;--xch:#8a8174;--tone:#e6ddcf;
- --r:22px;--fd:"Unbounded","Inter",system-ui,sans-serif;--fb:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+ --r:22px;--fd:"Manrope",system-ui,sans-serif;--fb:"Manrope",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 :root[data-scheme=dark]{--desk:#191612;--card:#25211c;--ink:#f3eee5;--ink2:#cfc7ba;--mute:#a39a8c;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.16);
  --bill:#1c5a44;--bill2:#143f30;--acc:#cfe8b8;--acc-ink:#10291f;--acc-soft:#22352a;--neg:#ff7b70;--neg-paper:#e8aca3;--pos:#7fd49b;--xch:#a39a8c;--tone:#2f2a23}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
